@@ -26,4 +26,4 @@ RPG de navegador de captura de criaturas, em PT-BR, inspirado nos clássicos RPG
 
 ## Como jogar
 
-Abra o jogo no Space **Pokémon RPG** do Muse e jogue direto no navegador, com WASD/setas ou os botões direcionais.
+Abra o arquivo `index.html` direto no navegador (duplo clique) e jogue, com WASD/setas ou os botões direcionais. Não precisa de servidor nem internet: é um único arquivo autocontido e o save fica no `localStorage` do navegador.

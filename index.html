@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon RPG — Captura de Criaturas</title>
+<style>
+*{box-sizing:border-box}
+:root{--dark:#263238;--dark2:#37474f;--panel:#fff8e1;--accent:#ffcb05;--blue:#2a75bb;--red:#e3350d;--green:#4caf50}
+body{margin:0;font-family:Verdana,Geneva,sans-serif;background:#1b2a30;color:#222}
+header{background:linear-gradient(180deg,#37474f,#263238);color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-bottom:4px solid var(--accent);font-size:14px}
+header b{color:var(--accent);font-size:18px}
+header button,button{cursor:pointer;border:2px solid #263238;background:#fff;border-radius:8px;padding:6px 10px;font-weight:bold}
+button:hover{background:#fff3c4}button:disabled{opacity:.45;cursor:not-allowed}
+main{display:grid;grid-template-columns:250px 1fr 280px;gap:10px;padding:10px;max-width:1400px;margin:auto}
+aside{background:var(--dark2);color:#fff;border-radius:12px;padding:10px;min-height:70vh}
+aside h3{margin:4px 0 10px;color:var(--accent)}
+#centro{background:var(--panel);border-radius:12px;padding:12px;min-height:70vh;border:3px solid #263238}
+body.noite #centro{background:#dbe7f5}
+.party-card{background:#eceff1;color:#222;border-radius:10px;padding:8px;margin-bottom:8px;border:2px solid transparent}
+.party-card.lider{border-color:var(--accent);box-shadow:0 0 0 2px #263238}
+.bar{height:10px;background:#cfd8dc;border-radius:6px;overflow:hidden;margin:3px 0}
+.bar>div{height:100%;transition:width .5s}
+.hp-alta{background:#4caf50}.hp-media{background:#ffb300}.hp-baixa{background:#e53935}.expbar{background:#42a5f5}
+.mini{font-size:12px}.stars{color:#f9a825;letter-spacing:1px}
+#mapa{display:grid;gap:2px;justify-content:center;margin:10px auto;width:fit-content;max-width:100%}
+.tile{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:24px;border-radius:5px;background:#a5d6a7;position:relative}
+.tile.grama{background:#66bb6a}.tile.caverna{background:#8d6e63}.tile.agua{background:#42a5f5}.tile.parede{background:#2e7d32}.tile.rocha{background:#5d4037}.tile.caminho{background:#ffe0b2}.tile.predio{background:#fff}.tile.saida{background:#ffecb3}
+.tile .jogador{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;filter:drop-shadow(0 2px 1px #0008)}
+#log{background:#102027;border-radius:8px;padding:8px;height:300px;overflow-y:auto;font-size:13px;line-height:1.45}
+#log div{border-bottom:1px solid #ffffff22;padding:3px 0}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:12px}
+.dpad button{height:52px;font-size:20px}
+.abas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:#fff;border:2px solid #b0bec5;border-radius:12px;padding:10px;text-align:center}
+.criatura-arte{width:110px;height:110px;margin:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:64px;border:4px solid #263238;position:relative}
+.criatura-arte.pequena{width:54px;height:54px;font-size:32px;border-width:2px}
+.silueta{filter:brightness(0);opacity:.75}
+.batalha-campo{position:relative;min-height:340px;background:linear-gradient(180deg,#b3e5fc 0 55%,#a5d6a7 56%);border-radius:14px;border:3px solid #263238;overflow:hidden}
+body.noite .batalha-campo{background:linear-gradient(180deg,#283593 0 55%,#33691e 56%)}
+.lutador{position:absolute;text-align:center;width:220px}
+.lutador.inimigo{top:12px;right:16px}.lutador.jogador{bottom:12px;left:16px}
+.placa{background:#fffde7;border:2px solid #263238;border-radius:10px;padding:6px;font-size:13px;text-align:left}
+.selo{display:inline-block;background:#263238;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin:2px}
+.selo.status{background:var(--red)}.selo.raro{background:#7b1fa2}
+.acoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.acoes button{padding:12px}
+.modal-fundo{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
+.modal{background:#fff;border-radius:16px;border:4px solid var(--accent);padding:20px;max-width:560px;width:100%;text-align:center;max-height:90vh;overflow:auto}
+@keyframes evoluir{0%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.25);filter:brightness(2.4)}100%{transform:scale(1);filter:brightness(1)}}
+.evoluindo{animation:evoluir 1s ease-in-out 3}
+textarea{width:100%;min-height:90px}select,input{padding:6px;border-radius:6px}
+@media(max-width:900px){main{grid-template-columns:1fr}aside{min-height:auto}.tile{width:30px;height:30px;font-size:17px}#log{height:180px}.lutador{width:160px}.criatura-arte{width:80px;height:80px;font-size:46px}}
+</style>
+</head>
+<body>
+<header>
+  <b>Pokémon RPG</b>
+  <span>Treinador: <span id="h-treinador">Roger</span></span>
+  <span>🪙 Moedas: <span id="h-moedas">0</span></span>
+  <span>🏅 Insígnias: <span id="h-insignias">0</span></span>
+  <span>🗺️ <span id="h-mapa">—</span></span>
+  <span id="h-periodo">☀️ Dia</span>
+  <span id="h-clima">🌤️ Limpo</span>
+  <button id="btn-periodo" onclick="alternarPeriodo()">Alternar Dia/Noite</button>
+  <button id="btn-som" onclick="alternarSom()">🔊 Som</button>
+  <label class="mini">Volume <input id="volume" type="range" min="0" max="100" value="60" style="width:70px"></label>
+</header>
+<main>
+  <aside>
+    <h3>Equipe</h3>
+    <div id="equipe"></div>
+    <h3>Mochila</h3>
+    <div id="mochila-resumo" class="mini"></div>
+  </aside>
+  <section id="centro"></section>
+  <aside>
+    <h3>Console</h3>
+    <div id="log"></div>
+    <div class="dpad">
+      <span></span><button onclick="mover(0,-1)" aria-label="Norte">⬆️</button><span></span>
+      <button onclick="mover(-1,0)" aria-label="Oeste">⬅️</button><button onclick="mover(0,1)" aria-label="Sul">⬇️</button><button onclick="mover(1,0)" aria-label="Leste">➡️</button>
+    </div>
+    <p class="mini">Mova com WASD, setas ou os botões.</p>
+  </aside>
+</main>
+<div id="modal"></div>
+<script>
+"use strict";
+/* ===== Dados das 30 espécies originais ===== */
+const ESPECIES=[
+[1,"Ignisaur",["Fogo"],"🔥","#ff7043",12,2,"Vila Inicial","Um filhote quente que espirra faíscas quando está feliz."],
+[2,"Pyrodon",["Fogo"],"🦖","#f4511e",24,3,"Evolução","Suas costas ardem como brasas vivas."],
+[3,"Magmadrake",["Fogo","Pedra"],"🐉","#bf360c",0,0,"Evolução","Um dragão de lava e rocha endurecida."],
+[4,"Aquapup",["Água"],"💧","#4fc3f7",12,5,"Vila Inicial","Adora poças e persegue bolhas."],
+[5,"Tidalfang",["Água"],"🦈","#039be5",24,6,"Evolução","Nada contra a correnteza sem esforço."],
+[6,"Abyssalord",["Água","Sombrio"],"🐙","#01579b",0,0,"Evolução","Senhor silencioso das águas profundas."],
+[7,"Leafkit",["Planta"],"🌱","#81c784",12,8,"Vila Inicial","Uma mudinha curiosa de orelhas verdes."],
+[8,"Floraclaw",["Planta"],"🌸","#43a047",24,9,"Evolução","Suas garras de pétalas cortam o vento."],
+[9,"Sylvantitan",["Planta","Pedra"],"🌳","#2e7d32",0,0,"Evolução","Um titã florestal antigo e paciente."],
+[10,"Chirpy",["Normal","Voador"],"🐦","#fff176",10,11,"Rota Verdejante 1","Pia melodias ao amanhecer."],
+[11,"Skyhawk",["Normal","Voador"],"🦅","#ffb300",0,0,"Rota Verdejante 1","Enxerga presas a quilômetros."],
+[12,"Nibbler",["Normal"],"🐭","#bcaaa4",11,13,"Rota Verdejante 1","Morde tudo que encontra pela frente."],
+[13,"Fangrat",["Normal","Sombrio"],"🐀","#6d4c41",0,0,"Rota Verdejante 1","Caça em silêncio durante a noite."],
+[14,"Sparkbug",["Inseto","Elétrico"],"🪲","#ffee58",13,15,"Rota Verdejante 1","Suas antenas estalam eletricidade."],
+[15,"Voltwing",["Inseto","Elétrico"],"🦋","#fdd835",0,0,"Rota Verdejante 1","Asas que zumbem como fios de alta tensão."],
+[16,"Mosshell",["Planta","Inseto"],"🐌","#7cb342",0,0,"Rota Verdejante 1","Casca de musgo quase impenetrável."],
+[17,"Pebblit",["Pedra"],"🪨","#a1887f",15,18,"Caverna das Brasas","Uma pedrinha teimosa e pesada."],
+[18,"Bouldergolem",["Pedra","Terra"],"🗿","#795548",0,0,"Caverna das Brasas","Move montanhas com os ombros."],
+[19,"Cinderbat",["Fogo","Voador"],"🦇","#ff8a65",16,20,"Caverna das Brasas","Voa deixando rastros de cinza."],
+[20,"Infernowing",["Fogo","Sombrio"],"😈","#d84315",0,0,"Caverna das Brasas","Asas negras envoltas em chamas."],
+[21,"Zappup",["Elétrico"],"⚡","#ffee58",17,22,"Caverna das Brasas","Um filhote elétrico hiperativo."],
+[22,"Thundermane",["Elétrico"],"🦁","#fbc02d",0,0,"Caverna das Brasas","Sua juba ruge como trovão."],
+[23,"Crystalix",["Pedra","Psíquico"],"💎","#ba68c8",0,0,"Caverna das Brasas","Cristais que amplificam pensamentos."],
+[24,"Mistling",["Água","Psíquico"],"🌫️","#90caf9",18,25,"Rota Verdejante 1","Surge na névoa e some sem deixar rastro."],
+[25,"Mirageon",["Água","Psíquico"],"🦄","#7e57c2",0,0,"Rota Verdejante 1","Cria miragens para confundir rivais."],
+[26,"Shadewisp",["Sombrio","Fantasma"],"👻","#5e35b1",20,27,"Rota Verdejante 1 (noite)","Uma chama fria que sussurra no escuro."],
+[27,"Voidreaper",["Sombrio","Fantasma"],"💀","#311b92",0,0,"Rota Verdejante 1 (noite)","Colhe sombras de quem se perde."],
+[28,"Ferroclaw",["Metal","Pedra"],"🦀","#90a4ae",0,0,"Caverna das Brasas","Garras de ferro capazes de partir rochas."],
+[29,"Solarix",["Fogo","Elétrico"],"☀️","#ff9800",0,0,"Caverna das Brasas (raro)","Guardião lendário do sol subterrâneo."],
+[30,"Lunaris",["Psíquico","Sombrio"],"🌙","#4527a0",0,0,"Rota Verdejante 1 (raro)","Guardião lendário da lua silenciosa."]
+].map(a=>({id:a[0],nome:a[1],tipos:a[2],emoji:a[3],cor:a[4],evoluiNivel:a[5],evoluiPara:a[6],local:a[7],desc:a[8],
+ base:{hp:38+a[0]%17*2,atk:36+a[0]%13*2,def:34+a[0]%11*2,spd:34+a[0]%15*2}}));
+const esp=id=>ESPECIES.find(e=>e.id===id);
+
+/* Golpes por tipo: nome, força, precisão, status possível */
+const GOLPES={
+Normal:[["Investida",40,100],["Golpe Rápido",55,95]],
+Fogo:[["Brasa",45,100,"QUE",15],["Chama Viva",70,90,"QUE",20]],
+Água:[["Jato d'Água",45,100],["Onda Forte",70,90]],
+Planta:[["Chicote de Vinha",45,100],["Folha Navalha",70,90]],
+Elétrico:[["Choque",45,100,"PAR",15],["Faísca Veloz",70,90,"PAR",20]],
+Pedra:[["Pedrada",50,90],["Avalanche",75,85]],
+Terra:[["Tremor",55,95],["Terremoto",80,85]],
+Voador:[["Rajada de Vento",45,100],["Mergulho Aéreo",70,90]],
+Inseto:[["Picada",45,100,"VEN",15],["Ferrão Tóxico",65,90,"VEN",30]],
+Sombrio:[["Mordida Sombria",55,95],["Garra do Vazio",75,85]],
+Fantasma:[["Toque Frio",50,95,"SON",10],["Pesadelo",70,85,"SON",25]],
+Psíquico:[["Onda Mental",55,95],["Confusão",70,90]],
+Metal:[["Garra de Ferro",55,95],["Impacto Metálico",75,85]]
+};
+const VANTAGEM={Fogo:["Planta","Inseto","Metal"],Água:["Fogo","Pedra","Terra"],Planta:["Água","Pedra","Terra"],
+Elétrico:["Água","Voador"],Pedra:["Fogo","Voador","Inseto"],Terra:["Fogo","Elétrico","Pedra","Metal"],
+Voador:["Planta","Inseto"],Inseto:["Planta","Psíquico","Sombrio"],Sombrio:["Psíquico","Fantasma"],
+Fantasma:["Psíquico","Fantasma"],Psíquico:["Inseto"],Metal:["Pedra"],Normal:[]};
+const DESVANTAGEM={Fogo:["Água","Pedra"],Água:["Planta"],Planta:["Fogo","Voador","Inseto"],
+Elétrico:["Terra","Planta"],Pedra:["Terra","Metal"],Terra:["Planta","Inseto"],Voador:["Elétrico","Pedra"],
+Inseto:["Fogo","Voador"],Sombrio:["Sombrio"],Fantasma:["Sombrio"],Psíquico:["Metal"],Metal:["Fogo"],Normal:["Pedra","Metal"]};
+function efetividade(tipo,alvoTipos){let m=1;for(const t of alvoTipos){
+ if((VANTAGEM[tipo]||[]).includes(t))m*=2; if((DESVANTAGEM[tipo]||[]).includes(t))m*=.5;}return m;}
+function golpesDe(criatura){const e=esp(criatura.speciesId);const lista=[];
+ const fontes=["Normal",...e.tipos];
+ for(const tipo of fontes){const g=GOLPES[tipo]||GOLPES.Normal;
+  lista.push({nome:g[0][0],tipo,forca:g[0][1],precisao:g[0][2],status:g[0][3],chance:g[0][4]||0});
+  if(criatura.level>=8&&lista.length<4)lista.push({nome:g[1][0],tipo,forca:g[1][1],precisao:g[1][2],status:g[1][3],chance:g[1][4]||0});}
+ return lista.slice(0,4);}
+
+/* ===== Mapas em grade =====
+# parede/árvore  . caminho  g grama alta  c chão de caverna  ~ água
+H Centro de Cura  S Loja  G Ginásio  P Baú (PC)  B baú de tesouro
+T treinador  > saída leste  < saída oeste */
+const MAPAS={
+ vila:{nome:"Vila Inicial",climas:["Limpo","Chuva"],grade:[
+ "############",
+ "#....~~....#",
+ "#.H..~~..g.#",
+ "#....~~.gg>#",
+ "#..B....gg.#",
+ "#....##....#",
+ "#.S..##..T.#",
+ "#..........#",
+ "############"],
+ saidas:{">":{mapa:"rota",x:1,y:3}},selvagens:[10,12,14],nivel:[2,4]},
+ rota:{nome:"Rota Verdejante 1",climas:["Limpo","Chuva","Névoa"],grade:[
+ "############",
+ "#ggg....ggg#",
+ "#ggg.B..ggg#",
+ "<...gg.....>",
+ "#.T.gggg...#",
+ "#...gggg.B.#",
+ "#gg....gg..#",
+ "#gg..T..gg.#",
+ "############"],
+ saidas:{"<":{mapa:"vila",x:10,y:3},">":{mapa:"caverna",x:1,y:3}},
+ selvagens:[10,12,14,16,24],noturnos:[26,12,24],nivel:[3,7],lendario:30},
+ caverna:{nome:"Caverna das Brasas",climas:["Limpo","Tempestade de Areia","Névoa"],grade:[
+ "############",
+ "#cccc..cccc#",
+ "#ccc.B.cccc#",
+ "<..cccc....>",
+ "#.T.cccc...#",
+ "#...cccc.B.#",
+ "#cc..##.cc.#",
+ "#cc..T..cc.#",
+ "############"],
+ saidas:{"<":{mapa:"rota",x:10,y:3},">":{mapa:"cidade",x:1,y:3}},
+ selvagens:[17,19,21,23,28],noturnos:[19,26,23],nivel:[6,11],lendario:29},
+ cidade:{nome:"Cidade de Cristal",climas:["Limpo","Chuva"],grade:[
+ "############",
+ "#....GG....#",
+ "#.H..GG..S.#",
+ "<..........#",
+ "#....##....#",
+ "#.P..##..B.#",
+ "#..........#",
+ "#....T.....#",
+ "############"],
+ saidas:{"<":{mapa:"caverna",x:10,y:3}},selvagens:[21,23],nivel:[8,12]}
+};
+const TREINADORES={
+ "vila-9-6":{nome:"Escoteiro Lucas",fala:"Ei! Vamos testar nossas criaturas!",equipe:[[10,4],[12,4]],moedas:120},
+ "rota-3-4":{nome:"Trilheira Marina",fala:"A trilha é minha! Mostre sua força!",equipe:[[14,6],[16,6]],moedas:180},
+ "rota-6-7":{nome:"Caçadora Lia",fala:"Ouvi passos na grama... batalha!",equipe:[[12,7],[10,7],[24,7]],moedas:240},
+ "caverna-3-4":{nome:"Minerador Bruno",fala:"Na caverna, quem manda é a pedra!",equipe:[[17,9],[19,9]],moedas:300},
+ "caverna-6-7":{nome:"Explorador Rafael",fala:"Cuidado com as brasas, treinador!",equipe:[[21,10],[17,10],[19,11]],moedas:380},
+ "cidade-5-7":{nome:"Guardiã Sofia",fala:"Quer o Ginásio? Passe por mim antes!",equipe:[[23,12],[21,12]],moedas:450}
+};
+const BAUS={
+ "vila-4-4":{item:"orbe",qtd:3,rotulo:"3 Orbes de Captura"},
+ "rota-6-2":{item:"pocao",qtd:2,rotulo:"2 Poções"},
+ "rota-10-5":{moedas:250,rotulo:"250 moedas"},
+ "caverna-6-2":{item:"superOrbe",qtd:2,rotulo:"2 Super Orbes"},
+ "caverna-10-5":{item:"cristal",qtd:1,rotulo:"1 Cristal de Potencial"},
+ "cidade-9-5":{item:"superPocao",qtd:2,rotulo:"2 Super Poções"}
+};
+const ITENS={
+ orbe:{nome:"Orbe de Captura",preco:100},superOrbe:{nome:"Super Orbe",preco:300},
+ pocao:{nome:"Poção",preco:80},superPocao:{nome:"Super Poção",preco:200},
+ antidoto:{nome:"Antídoto / Cura Status",preco:120},pedra:{nome:"Pedra Evolutiva",preco:800},
+ cristal:{nome:"Cristal de Potencial",preco:1500},resetPT:{nome:"Poção de Treino (Reset de PT)",preco:400}
+};
+const CONQUISTAS=[
+["primeiro","Primeiro Passo","Capturar a primeira criatura",200],
+["colecionador","Colecionador","Registrar 10 espécies na Enciclopédia",300],
+["raridade","Caçador de Raridades","Obter variante Cromática ou Sombria",500],
+["evolucao","Mestre da Evolução","Realizar a primeira evolução",400],
+["campeao","Campeão de Cristal","Derrotar o Líder de Ginásio",1000],
+["fortuna","Fortuna do Treinador","Acumular 2.000 moedas",500],
+["veterano","Veterano de Batalha","Vencer 25 batalhas",600],
+["enciclopedia","Enciclopédia Avançada","Capturar 20 espécies",1000]
+];
+
+/* ===== Estado e save ===== */
+const CHAVE_SAVE="pokemon-rpg-save-v1";
+let S=null, batalha=null, vista="explorar", uidSeq=1;
+function novoEstado(){return{iniciado:false,treinador:"Roger",moedas:500,insignias:0,
+ mapa:"vila",x:2,y:7,equipe:[],bau:[],lider:0,
+ mochila:{orbe:5,superOrbe:0,pocao:3,superPocao:0,antidoto:0,pedra:0,cristal:0,resetPT:0},
+ dexVistas:{},dexCapturadas:{},variantes:{},baus:{},treinadores:{},
+ conquistas:{},vitorias:0,capturas:0,evolucoes:0,periodo:"Dia",clima:"Limpo",
+ mudo:false,volume:60,ginasioVencido:false};}
+function salvar(){try{localStorage.setItem(CHAVE_SAVE,JSON.stringify(S));}catch(e){}}
+function carregar(){try{const bruto=localStorage.getItem(CHAVE_SAVE);
+ if(bruto){S=Object.assign(novoEstado(),JSON.parse(bruto));
+  S.mochila=Object.assign(novoEstado().mochila,S.mochila||{});
+  for(const c of[...S.equipe,...S.bau])normalizarCriatura(c);
+  return;}}catch(e){} S=novoEstado();}
+function normalizarCriatura(c){c.stars=c.stars||{hp:rand(0,5),atk:rand(0,5),def:rand(0,5),spd:rand(0,5)};
+ c.pt=c.pt||{hp:0,atk:0,def:0,spd:0};c.exp=c.exp||0;c.status=c.status||null;c.statusTurnos=c.statusTurnos||0;
+ c.variant=c.variant||"Normal";c.uid=c.uid||("c"+(uidSeq++));c.hp=Math.min(c.hp??stats(c).hp,stats(c).hp);}
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function chance(p){return Math.random()<p;}
+function criarCriatura(speciesId,level,variant){
+ const c={uid:"c"+(uidSeq++)+"-"+Date.now(),speciesId,level,exp:0,variant:variant||sortearVariante(),
+  stars:{hp:rand(0,5),atk:rand(0,5),def:rand(0,5),spd:rand(0,5)},
+  pt:{hp:0,atk:0,def:0,spd:0},status:null,statusTurnos:0,hp:1};
+ c.hp=stats(c).hp;return c;}
+function sortearVariante(){const r=Math.random();
+ if(r<.05)return"Cromática"; if(r<.09)return"Sombria"; if(r<.12)return"Metálica"; return"Normal";}
+function stats(c){const e=esp(c.speciesId);const bonusVar=c.variant==="Cromática"?1.1:c.variant==="Sombria"?1.07:c.variant==="Metálica"?1.05:1;
+ const calc=(base,star,pt,mult)=>Math.floor((base+c.level*mult+star*2+Math.floor(pt/4))*bonusVar);
+ return{hp:calc(e.base.hp,c.stars.hp,c.pt.hp,3),atk:calc(e.base.atk,c.stars.atk,c.pt.atk,1.6),
+ def:calc(e.base.def,c.stars.def,c.pt.def,1.4),spd:calc(e.base.spd,c.stars.spd,c.pt.spd,1.5)};}
+function expParaNivel(n){return n*n*4;}
+function lider(){return S.equipe[S.lider]||S.equipe[0];}
+function registrarDex(c){S.dexVistas[c.speciesId]=true;
+ if(c.variant!=="Normal")S.variantes[c.variant]=true;}
+
+/* ===== Sons retrô (Web Audio) ===== */
+let audioCtx=null;
+function som(notas,tipo="square",dur=.12){if(!S||S.mudo)return;
+ try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();
+  notas.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.type=tipo;o.frequency.value=f;const t=audioCtx.currentTime+i*dur;
+   g.gain.setValueAtTime((S.volume/100)*.15,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+   o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur);});}catch(e){}}
+const somClique=()=>som([660],"square",.05);
+const somEncontro=()=>som([523,659,784,1046],"square",.09);
+const somGolpe=ef=>som(ef>1?[220,440,880]:ef<1?[300,200]:[440,220],"sawtooth",.09);
+const somCaptura=ok=>som(ok?[523,659,784,1046,1318]:[400,300,200],"triangle",.13);
+const somNivel=()=>som([523,587,659,784,1046],"square",.1);
+const somMoeda=()=>som([988,1319],"square",.08);
+const somCura=()=>som([659,784,988],"sine",.14);
+function alternarSom(){S.mudo=!S.mudo;salvar();renderTopo();if(!S.mudo)somClique();}
+function alternarPeriodo(){S.periodo=S.periodo==="Dia"?"Noite":"Dia";salvar();renderTudo();
+ log("Agora é "+S.periodo.toLowerCase()+".");}
+setInterval(()=>{if(S&&S.iniciado){S.periodo=S.periodo==="Dia"?"Noite":"Dia";salvar();renderTopo();}},120000);
+
+/* ===== Renderização geral ===== */
+const $=id=>document.getElementById(id);
+function log(msg){const el=$("log");const d=document.createElement("div");d.textContent=msg;
+ el.prepend(d);while(el.children.length>80)el.lastChild.remove();}
+function arte(c,pequena,silueta){const e=esp(c.speciesId||c);
+ const brilho=c.variant==="Cromática"?"✨":c.variant==="Sombria"?"🌑":c.variant==="Metálica"?"⚙️":"";
+ return `<div class="criatura-arte ${pequena?"pequena":""}" style="background:${e.cor}55">
+ <span class="${silueta?"silueta":""}">${e.emoji}</span>${brilho?`<span style="position:absolute;top:2px;right:6px;font-size:20px">${brilho}</span>`:""}</div>`;}
+function barraHP(c){const max=stats(c).hp,pct=Math.max(0,Math.round(c.hp/max*100));
+ const classe=pct>50?"hp-alta":pct>20?"hp-media":"hp-baixa";
+ return `<div class="bar"><div class="${classe}" style="width:${pct}%"></div></div>
+ <span class="mini">HP ${Math.max(0,c.hp)}/${max}</span>`;}
+function seloStatus(c){return c.status?`<span class="selo status">${c.status}</span>`:"";}
+function estrelas(n){return "★".repeat(n)+"☆".repeat(5-n);}
+function renderTopo(){$("h-treinador").textContent=S.treinador;$("h-moedas").textContent=S.moedas;
+ $("h-insignias").textContent=S.insignias;$("h-mapa").textContent=MAPAS[S.mapa].nome;
+ $("h-periodo").textContent=S.periodo==="Dia"?"☀️ Dia":"🌙 Noite";
+ const icones={Limpo:"🌤️",Chuva:"🌧️","Tempestade de Areia":"🌪️",Névoa:"🌫️"};
+ $("h-clima").textContent=(icones[S.clima]||"")+" "+S.clima;
+ $("btn-som").textContent=S.mudo?"🔇 Mudo":"🔊 Som";$("volume").value=S.volume;
+ document.body.classList.toggle("noite",S.periodo==="Noite");}
+function renderEquipe(){$("equipe").innerHTML=S.equipe.length?S.equipe.map((c,i)=>{
+ const e=esp(c.speciesId),st=stats(c);
+ return `<div class="party-card ${i===S.lider?"lider":""}">
+  <div style="display:flex;gap:8px;align-items:center">${arte(c,true)}
+  <div><b>${e.nome}</b> Nv.${c.level} ${seloStatus(c)}<br>
+  <span class="mini">${e.tipos.join("/")} · ${c.variant}</span></div></div>
+  ${barraHP(c)}
+  <div class="bar"><div class="expbar" style="width:${Math.min(100,Math.round(c.exp/expParaNivel(c.level)*100))}%"></div></div>
+  <div class="mini">EXP ${c.exp}/${expParaNivel(c.level)} · ATK ${st.atk} DEF ${st.def} VEL ${st.spd}</div>
+  <div class="mini stars" title="Estrelas de Potencial">HP ${estrelas(c.stars.hp)} ATK ${estrelas(c.stars.atk)}<br>DEF ${estrelas(c.stars.def)} VEL ${estrelas(c.stars.spd)}</div>
+  <div class="mini">PT: HP ${c.pt.hp} · ATK ${c.pt.atk} · DEF ${c.pt.def} · VEL ${c.pt.spd}</div>
+  ${i!==S.lider?`<button onclick="definirLider(${i})">Definir como Líder</button>`:"<b>⭐ Líder</b>"}
+ </div>`;}).join(""):"<p class='mini'>Sem criaturas ainda.</p>";
+ $("mochila-resumo").innerHTML=Object.keys(ITENS).map(k=>
+  `${ITENS[k].nome}: <b>${S.mochila[k]||0}</b>`).join("<br>");}
+function definirLider(i){if(S.equipe[i].hp<=0){log("Essa criatura está desmaiada!");return;}
+ S.lider=i;somClique();salvar();renderTudo();log(esp(S.equipe[i].speciesId).nome+" agora é o líder.");}
+function abasHTML(){const abas=[["explorar","🗺️ Explorar"],["cura","🏥 Centro de Cura"],["loja","🛒 Loja"],
+ ["bau","💻 Baú (PC)"],["ginasio","🏟️ Ginásio"],["enciclopedia","📖 Enciclopédia"],
+ ["conquistas","🏆 Conquistas"],["mochila","🎒 Mochila"],["save","💾 Save"]];
+ return `<div class="abas">${abas.map(a=>`<button onclick="irPara('${a[0]}')">${a[1]}</button>`).join("")}</div>`;}
+function irPara(v){if(batalha){log("Termine a batalha primeiro!");return;}
+ vista=v;somClique();renderCentro();}
+function renderTudo(){renderTopo();renderEquipe();renderCentro();}
+
+/* ===== Exploração ===== */
+function tileEm(mapa,x,y){const g=MAPAS[mapa].grade;if(y<0||y>=g.length||x<0||x>=g[y].length)return"#";return g[y][x];}
+function renderMapa(){const m=MAPAS[S.mapa];let html=`<h2>${m.nome}</h2><div id="mapa" style="grid-template-columns:repeat(${m.grade[0].length},auto)">`;
+ const desenhos={"#":S.mapa==="caverna"?"🪨":"🌲",".":"","g":"🌿","c":"🟫","~":"🌊","H":"🏥","S":"🛒","G":"🏟️","P":"💻","B":"🎁","T":"🧢",">":"➡️","<":"⬅️"};
+ const classes={"#":S.mapa==="caverna"?"rocha":"parede",".":"caminho","g":"grama","c":"caverna","~":"agua","H":"predio","S":"predio","G":"predio","P":"predio","B":"caminho","T":"caminho",">":"saida","<":"saida"};
+ m.grade.forEach((linha,y)=>{[...linha].forEach((t,x)=>{
+  let desenho=desenhos[t]||"";
+  if(t==="B"&&S.baus[`${S.mapa}-${x}-${y}`])desenho="📭";
+  if(t==="T"&&S.treinadores[`${S.mapa}-${x}-${y}`])desenho="😀";
+  html+=`<div class="tile ${classes[t]||""}">${desenho}${x===S.x&&y===S.y?'<span class="jogador">🧑</span>':""}</div>`;});});
+ return html+"</div><p class='mini'>🌿/🟫 encontros selvagens · 🎁 baú · 🧢 treinador · 🏥 cura · 🛒 loja · 🏟️ ginásio · 💻 baú PC</p>";}
+function mover(dx,dy){if(!S.iniciado||batalha||$("modal").innerHTML)return;
+ const nx=S.x+dx,ny=S.y+dy,t=tileEm(S.mapa,nx,ny);
+ if(t==="#"||t==="~"){log("Não dá para passar por aí.");return;}
+ S.x=nx;S.y=ny;som([520],"square",.04);
+ const chave=`${S.mapa}-${nx}-${ny}`;
+ if(t===">"||t==="<"){const s=MAPAS[S.mapa].saidas[t];S.mapa=s.mapa;S.x=s.x;S.y=s.y;
+  S.clima=MAPAS[S.mapa].climas[rand(0,MAPAS[S.mapa].climas.length-1)];
+  log("Você chegou a "+MAPAS[S.mapa].nome+". Clima: "+S.clima+".");}
+ else if(t==="H"){vista="cura";}
+ else if(t==="S"){vista="loja";}
+ else if(t==="G"){vista="ginasio";}
+ else if(t==="P"){vista="bau";}
+ else if(t==="B"){abrirBau(chave);}
+ else if(t==="T"){encontrarTreinador(chave);}
+ else if((t==="g"||t==="c")&&chance(.30)){encontroSelvagem();}
+ else if(chance(.12)){eventoAleatorio();}
+ salvar();renderTudo();}
+document.addEventListener("keydown",e=>{const k=e.key.toLowerCase();
+ const mapaTeclas={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
+ if(mapaTeclas[k]&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();mover(...mapaTeclas[k]);}});
+function abrirBau(chave){if(S.baus[chave]){log("Este baú já foi coletado.");return;}
+ const b=BAUS[chave];if(!b)return;S.baus[chave]=true;
+ if(b.moedas)S.moedas+=b.moedas;if(b.item)S.mochila[b.item]=(S.mochila[b.item]||0)+b.qtd;
+ somMoeda();mostrarModal(`<h2>🎁 Baú de Tesouro!</h2><p>Você obteve: <b>${b.rotulo}</b></p>
+ <button onclick="fecharModal()">Continuar</button>`);
+ log("Baú aberto: "+b.rotulo+".");verificarConquistas();}
+function encontrarTreinador(chave){const t=TREINADORES[chave];if(!t)return;
+ if(S.treinadores[chave]){mostrarModal(`<h2>${t.nome}</h2><p>Boa batalha da outra vez! Quer revanche?</p>
+  <button onclick="fecharModal();iniciarBatalhaTreinador('${chave}')">Revanche</button>
+  <button onclick="fecharModal()">Agora não</button>`);return;}
+ mostrarModal(`<h2>🧢 ${t.nome}</h2><p>“${t.fala}”</p>
+ <button onclick="fecharModal();iniciarBatalhaTreinador('${chave}')">Batalhar!</button>`);}
+function eventoAleatorio(){const r=Math.random();
+ if(r<.34){const moedas=rand(20,90);S.moedas+=moedas;somMoeda();
+  log("✨ Achado de trilha: você encontrou "+moedas+" moedas caídas!");}
+ else if(r<.67){S.mochila.orbe++;log("✨ Um viajante te deu 1 Orbe de Captura. Boa sorte!");}
+ else if(r<.85){const c=lider();if(c&&c.hp>0){c.hp=Math.min(stats(c).hp,c.hp+15);somCura();
+  log("✨ Um viajante restaurou um pouco do HP de "+esp(c.speciesId).nome+".");}}
+ else{S.clima=MAPAS[S.mapa].climas[rand(0,MAPAS[S.mapa].climas.length-1)];
+  log("✨ Fenômeno súbito! O clima mudou para "+S.clima+".");}
+ verificarConquistas();}
+function encontroSelvagem(){const m=MAPAS[S.mapa];let pool=(S.periodo==="Noite"&&m.noturnos)?m.noturnos:m.selvagens;
+ let speciesId=pool[rand(0,pool.length-1)];
+ if(m.lendario&&chance(.02))speciesId=m.lendario;
+ const nivel=rand(m.nivel[0],m.nivel[1])+(S.periodo==="Noite"?1:0);
+ const inimigo=criarCriatura(speciesId,nivel);
+ registrarDex(inimigo);somEncontro();
+ log("Um "+esp(speciesId).nome+" selvagem (Nv."+nivel+") apareceu!"+(inimigo.variant!=="Normal"?" Variante "+inimigo.variant+"!":""));
+ batalha={inimigo,tipo:"selvagem",fila:[],nomeTreinador:null,moedas:0};vista="batalha";}
+
+/* ===== Telas do centro ===== */
+function renderCentro(){const c=$("centro");
+ if(!S.iniciado){c.innerHTML=renderInicial();return;}
+ if(batalha){c.innerHTML=renderBatalha();return;}
+ if(vista==="explorar")c.innerHTML=abasHTML()+renderMapa();
+ else if(vista==="cura")c.innerHTML=abasHTML()+`<h2>🏥 Centro de Cura</h2>
+  <p>Restauramos HP e status de toda a equipe, de graça.</p>
+  <button onclick="curarEquipe()">Curar equipe</button>`;
+ else if(vista==="loja")c.innerHTML=abasHTML()+renderLoja();
+ else if(vista==="bau")c.innerHTML=abasHTML()+renderBauPC();
+ else if(vista==="ginasio")c.innerHTML=abasHTML()+`<h2>🏟️ Ginásio de Cristal</h2>
+  <p>Líder Helena aguarda com 3 criaturas. Vença para ganhar a <b>Insígnia de Cristal</b>.</p>
+  ${S.ginasioVencido?"<p>🏅 Você já venceu este ginásio. Revanche liberada!</p>":""}
+  <button onclick="iniciarGinasio()">Desafiar a Líder Helena</button>`;
+ else if(vista==="enciclopedia")c.innerHTML=abasHTML()+renderEnciclopedia();
+ else if(vista==="conquistas")c.innerHTML=abasHTML()+renderConquistas();
+ else if(vista==="mochila")c.innerHTML=abasHTML()+renderMochila();
+ else if(vista==="save")c.innerHTML=abasHTML()+renderSave();
+ else c.innerHTML=abasHTML()+renderMapa();}
+function renderInicial(){const iniciais=[1,4,7];
+ return `<h2>Escolha sua criatura inicial</h2>
+ <p>Você começa com <b>5 Orbes de Captura</b> e <b>3 Poções</b>.</p>
+ <div class="grid">${iniciais.map(id=>{const e=esp(id);return `<div class="card">
+  ${arte({speciesId:id,variant:"Normal"})}<h3>#${String(id).padStart(3,"0")} ${e.nome}</h3>
+  <p>${e.tipos.join("/")}</p><p class="mini">${e.desc}</p>
+  <button onclick="escolherInicial(${id})">Escolher ${e.nome}</button></div>`;}).join("")}</div>`;}
+function escolherInicial(id){S.iniciado=true;const c=criarCriatura(id,5,"Normal");
+ S.equipe=[c];S.lider=0;registrarDex(c);S.dexCapturadas[id]=true;
+ somNivel();log("Você escolheu "+esp(id).nome+" como parceiro inicial!");
+ salvar();renderTudo();}
+function curarEquipe(){for(const c of S.equipe){c.hp=stats(c).hp;c.status=null;c.statusTurnos=0;}
+ somCura();log("Sua equipe foi totalmente curada!");salvar();renderTudo();}
+function renderLoja(){return `<h2>🛒 Loja</h2><p>Moedas: <b>${S.moedas}</b></p><div class="grid">
+ ${Object.keys(ITENS).map(k=>`<div class="card"><h3>${ITENS[k].nome}</h3>
+ <p>${ITENS[k].preco} moedas · você tem ${S.mochila[k]||0}</p>
+ <button ${S.moedas<ITENS[k].preco?"disabled":""} onclick="comprar('${k}')">Comprar</button></div>`).join("")}</div>`;}
+function comprar(k){if(S.moedas<ITENS[k].preco)return;S.moedas-=ITENS[k].preco;
+ S.mochila[k]=(S.mochila[k]||0)+1;somMoeda();log("Comprou "+ITENS[k].nome+".");
+ verificarConquistas();salvar();renderTudo();}
+function renderBauPC(){const linha=(c,acao,rotulo)=>`<div class="card">${arte(c,true)}
+ <b>${esp(c.speciesId).nome}</b> Nv.${c.level}<br>${barraHP(c)}
+ <button onclick="${acao}('${c.uid}')">${rotulo}</button></div>`;
+ return `<h2>💻 Baú de Armazenamento (PC)</h2><h3>Equipe (${S.equipe.length}/6)</h3>
+ <div class="grid">${S.equipe.map(c=>linha(c,"depositar","Depositar")).join("")}</div>
+ <h3>Baú (${S.bau.length})</h3>
+ <div class="grid">${S.bau.length?S.bau.map(c=>linha(c,"retirar","Retirar")).join(""):"<p>Vazio.</p>"}</div>`;}
+function depositar(uid){if(S.equipe.length<=1){log("Mantenha ao menos uma criatura na equipe.");return;}
+ const i=S.equipe.findIndex(c=>c.uid===uid);S.bau.push(S.equipe.splice(i,1)[0]);
+ if(S.lider>=S.equipe.length)S.lider=0;somClique();salvar();renderTudo();}
+function retirar(uid){if(S.equipe.length>=6){log("Equipe cheia (6).");return;}
+ const i=S.bau.findIndex(c=>c.uid===uid);S.equipe.push(S.bau.splice(i,1)[0]);
+ somClique();salvar();renderTudo();}
+
+/* ===== Batalha por turnos ===== */
+function placa(c,mostrarExp){const e=esp(c.speciesId);
+ return `<div class="placa"><b>${e.nome}</b> Nv.${c.level} ${seloStatus(c)}
+ ${c.variant!=="Normal"?`<span class="selo raro">${c.variant}</span>`:""}<br>
+ <span class="mini">${e.tipos.join("/")}</span>${barraHP(c)}
+ ${mostrarExp?`<div class="bar"><div class="expbar" style="width:${Math.min(100,Math.round(c.exp/expParaNivel(c.level)*100))}%"></div></div>
+ <span class="mini">EXP ${c.exp}/${expParaNivel(c.level)}</span>`:""}</div>`;}
+function renderBatalha(){const meu=lider(),ini=batalha.inimigo;
+ const titulo=batalha.tipo==="selvagem"?"Batalha selvagem":
+  batalha.tipo==="ginasio"?"Desafio de Ginásio — Líder Helena":"Batalha contra "+batalha.nomeTreinador;
+ return `<h2>${titulo}</h2><p class="mini">Clima: ${S.clima} · ${S.periodo}</p>
+ <div class="batalha-campo">
+  <div class="lutador inimigo">${placa(ini,false)}${arte(ini)}</div>
+  <div class="lutador jogador">${arte(meu)}${placa(meu,true)}</div>
+ </div>
+ <h3>Golpes de ${esp(meu.speciesId).nome}</h3>
+ <div class="acoes">${golpesDe(meu).map((g,i)=>
+  `<button onclick="usarGolpe(${i})">${g.nome}<br><span class="mini">${g.tipo} · Força ${g.forca} · Precisão ${g.precisao}%</span></button>`).join("")}</div>
+ <h3>Mochila / Ações</h3>
+ <div class="acoes">
+  ${batalha.tipo==="selvagem"?`<button onclick="tentarCaptura('orbe')">🔮 Orbe (${S.mochila.orbe})</button>
+  <button onclick="tentarCaptura('superOrbe')">🟣 Super Orbe (${S.mochila.superOrbe})</button>`:""}
+  <button onclick="usarItemBatalha('pocao')">🧪 Poção (${S.mochila.pocao})</button>
+  <button onclick="usarItemBatalha('superPocao')">💊 Super Poção (${S.mochila.superPocao})</button>
+  <button onclick="usarItemBatalha('antidoto')">🌿 Antídoto (${S.mochila.antidoto})</button>
+  <button onclick="mostrarTroca()">🔁 Trocar</button>
+  ${batalha.tipo==="selvagem"?`<button onclick="fugir()">🏃 Fugir</button>`:""}
+ </div><div id="troca"></div>`;}
+function mostrarTroca(){$("troca").innerHTML="<h3>Trocar para:</h3><div class='acoes'>"+
+ S.equipe.map((c,i)=>i===S.lider||c.hp<=0?"":`<button onclick="trocarEmBatalha(${i})">
+ ${esp(c.speciesId).emoji} ${esp(c.speciesId).nome} Nv.${c.level} (HP ${c.hp}/${stats(c).hp})</button>`).join("")+"</div>";}
+function trocarEmBatalha(i){S.lider=i;log("Vai, "+esp(lider().speciesId).nome+"!");
+ turnoInimigo();aposTurno();}
+function podeAgir(c){if(c.status==="SON"){c.statusTurnos--;
+  if(c.statusTurnos>0){log(esp(c.speciesId).nome+" está dormindo...");return false;}
+  c.status=null;log(esp(c.speciesId).nome+" acordou!");return true;}
+ if(c.status==="PAR"&&chance(.25)){log(esp(c.speciesId).nome+" está paralisado e perdeu o turno!");return false;}
+ return true;}
+function aplicarGolpe(atacante,defensor,golpe){
+ if(!podeAgir(atacante))return;
+ let precisao=golpe.precisao;
+ if(S.clima==="Névoa"&&["Normal","Pedra","Metal"].includes(golpe.tipo))precisao-=15;
+ if(!chance(precisao/100)){log(esp(atacante.speciesId).nome+" usou "+golpe.nome+", mas errou!");somGolpe(.5);return;}
+ const ef=efetividade(golpe.tipo,esp(defensor.speciesId).tipos);
+ let climaMult=1;
+ if(S.clima==="Chuva"){if(golpe.tipo==="Água")climaMult=1.2;if(golpe.tipo==="Fogo")climaMult=.8;}
+ if(S.clima==="Tempestade de Areia"&&["Pedra","Terra"].includes(golpe.tipo))climaMult=1.2;
+ const stA=stats(atacante),stD=stats(defensor);
+ let atk=stA.atk;if(atacante.status==="QUE")atk*=.75;
+ const dano=Math.max(1,Math.round((golpe.forca*atk/Math.max(20,stD.def))*ef*climaMult*rand(85,100)/100/2.2));
+ defensor.hp=Math.max(0,defensor.hp-dano);somGolpe(ef);
+ log(esp(atacante.speciesId).nome+" usou "+golpe.nome+"! "+dano+" de dano."+
+  (ef>1?" Super efetivo!":ef<1?" Pouco efetivo...":""));
+ if(golpe.status&&defensor.hp>0&&!defensor.status&&chance((golpe.chance||10)/100)){
+  defensor.status=golpe.status;defensor.statusTurnos=golpe.status==="SON"?rand(1,2):99;
+  log(esp(defensor.speciesId).nome+" ficou com status "+golpe.status+"!");}}
+function efeitosFimTurno(c){if(!c||c.hp<=0)return;const max=stats(c).hp;let dano=0;
+ if(c.status==="QUE")dano=Math.max(1,Math.round(max/16));
+ if(c.status==="VEN")dano=Math.max(1,Math.round(max/12));
+ if(S.clima==="Tempestade de Areia"&&!esp(c.speciesId).tipos.some(t=>["Pedra","Terra","Metal"].includes(t)))
+  dano+=Math.max(1,Math.round(max/20));
+ if(dano>0){c.hp=Math.max(0,c.hp-dano);
+  log(esp(c.speciesId).nome+" sofreu "+dano+" de dano residual ("+(c.status||S.clima)+").");}}
+function usarGolpe(i){if(!batalha)return;const meu=lider(),ini=batalha.inimigo;
+ const meuGolpe=golpesDe(meu)[i];
+ const iniGolpes=golpesDe(ini),iniGolpe=iniGolpes[rand(0,iniGolpes.length-1)];
+ const euPrimeiro=stats(meu).spd*(meu.status==="PAR"?.5:1)>=stats(ini).spd*(ini.status==="PAR"?.5:1);
+ if(euPrimeiro){aplicarGolpe(meu,ini,meuGolpe);if(ini.hp>0)aplicarGolpe(ini,meu,iniGolpe);}
+ else{aplicarGolpe(ini,meu,iniGolpe);if(meu.hp>0)aplicarGolpe(meu,ini,meuGolpe);}
+ efeitosFimTurno(meu);efeitosFimTurno(ini);aposTurno();}
+function turnoInimigo(){const ini=batalha.inimigo,meu=lider();
+ const g=golpesDe(ini);aplicarGolpe(ini,meu,g[rand(0,g.length-1)]);
+ efeitosFimTurno(meu);efeitosFimTurno(ini);}
+function usarItemBatalha(k){if((S.mochila[k]||0)<=0){log("Você não tem esse item.");return;}
+ const meu=lider();S.mochila[k]--;
+ if(k==="pocao")meu.hp=Math.min(stats(meu).hp,meu.hp+30);
+ if(k==="superPocao")meu.hp=Math.min(stats(meu).hp,meu.hp+80);
+ if(k==="antidoto"){meu.status=null;meu.statusTurnos=0;}
+ somCura();log("Usou "+ITENS[k].nome+" em "+esp(meu.speciesId).nome+".");
+ turnoInimigo();aposTurno();}
+function tentarCaptura(k){if((S.mochila[k]||0)<=0){log("Sem orbes! Compre na Loja.");return;}
+ S.mochila[k]--;const ini=batalha.inimigo,max=stats(ini).hp;
+ const base=k==="superOrbe"?.55:.32;
+ const taxa=Math.min(.95,base+(1-ini.hp/max)*.55+(ini.status?.12:0));
+ som([700,700,700],"triangle",.16);
+ if(chance(taxa)){somCaptura(true);registrarDex(ini);S.dexCapturadas[ini.speciesId]=true;
+  S.capturas++;ini.status=null;
+  if(S.equipe.length<6){S.equipe.push(ini);log("Pegou! "+esp(ini.speciesId).nome+" entrou para a equipe.");}
+  else{S.bau.push(ini);log("Pegou! Equipe cheia: "+esp(ini.speciesId).nome+" foi para o Baú (PC).");}
+  ganharRecompensas(ini,true);encerrarBatalha();}
+ else{somCaptura(false);log(esp(ini.speciesId).nome+" escapou da orbe!");
+  if(chance(.15)){log("E fugiu da batalha!");encerrarBatalha();return;}
+  turnoInimigo();aposTurno();}}
+function fugir(){const ini=batalha.inimigo;
+ if(chance(.65+ (stats(lider()).spd>stats(ini).spd?.2:0))){log("Você fugiu em segurança.");encerrarBatalha();}
+ else{log("Não conseguiu fugir!");turnoInimigo();aposTurno();}}
+function aposTurno(){if(!batalha)return;const meu=lider(),ini=batalha.inimigo;
+ if(ini.hp<=0){vencerInimigo();return;}
+ if(meu.hp<=0){log(esp(meu.speciesId).nome+" desmaiou!");
+  const proximo=S.equipe.findIndex(c=>c.hp>0);
+  if(proximo>=0){S.lider=proximo;log("Vai, "+esp(lider().speciesId).nome+"!");salvar();renderTudo();}
+  else{derrota();}return;}
+ salvar();renderTudo();}
+function vencerInimigo(){const ini=batalha.inimigo;
+ log("Você derrotou "+esp(ini.speciesId).nome+"!");
+ ganharRecompensas(ini,false);
+ if(batalha.fila.length){const prox=batalha.fila.shift();batalha.inimigo=prox;registrarDex(prox);
+  log(batalha.nomeTreinador+" enviou "+esp(prox.speciesId).nome+" Nv."+prox.level+"!");
+  salvar();renderTudo();return;}
+ S.vitorias++;
+ if(batalha.moedas){S.moedas+=batalha.moedas;somMoeda();
+  log("Recebeu "+batalha.moedas+" moedas de recompensa!");}
+ if(batalha.tipo==="ginasio"&&!S.ginasioVencido){S.ginasioVencido=true;S.insignias++;
+  log("🏅 Você conquistou a Insígnia de Cristal!");}
+ if(batalha.chaveTreinador)S.treinadores[batalha.chaveTreinador]=true;
+ verificarConquistas();encerrarBatalha();}
+function derrota(){log("Sua equipe desmaiou... Você acordou na Vila Inicial, curado.");
+ batalha=null;vista="explorar";S.mapa="vila";S.x=2;S.y=7;
+ for(const c of S.equipe){c.hp=stats(c).hp;c.status=null;}
+ S.lider=0;salvar();renderTudo();}
+function encerrarBatalha(){batalha=null;vista="explorar";verificarConquistas();salvar();renderTudo();}
+function ganharRecompensas(inimigo,capturou){const meu=lider();
+ const exp=Math.round(inimigo.level*12*(capturou?.6:1));
+ const moedas=capturou?0:rand(15,40)+inimigo.level*4;
+ meu.exp+=exp;S.moedas+=moedas;
+ const tipos=esp(inimigo.speciesId).tipos;const ganhos=[];
+ const darPT=(attr,qtd)=>{const total=Object.values(meu.pt).reduce((a,b)=>a+b,0);
+  const real=Math.max(0,Math.min(qtd,100-meu.pt[attr],252-total));
+  if(real>0){meu.pt[attr]+=real;ganhos.push("+"+real+" PT "+attr.toUpperCase());}};
+ if(tipos.some(t=>["Fogo","Elétrico"].includes(t))){darPT("atk",2);darPT("spd",1);}
+ else if(tipos.some(t=>["Pedra","Planta"].includes(t))){darPT("hp",2);darPT("def",1);}
+ else if(tipos.some(t=>["Água","Psíquico"].includes(t))){darPT("hp",1);darPT("spd",1);darPT("atk",1);}
+ else darPT("atk",1);
+ log(esp(meu.speciesId).nome+" ganhou "+exp+" EXP"+(moedas?" e você ganhou "+moedas+" moedas":"")+
+  (ganhos.length?" · "+ganhos.join(", "):"")+".");
+ while(meu.exp>=expParaNivel(meu.level)){meu.exp-=expParaNivel(meu.level);meu.level++;
+  meu.hp=Math.min(stats(meu).hp,meu.hp+8);somNivel();
+  log("🎉 "+esp(meu.speciesId).nome+" subiu para o nível "+meu.level+"!");
+  talvezEvoluir(meu);}}
+function talvezEvoluir(c,forcado){const e=esp(c.speciesId);
+ if(e.evoluiPara&&(forcado||c.level>=e.evoluiNivel)){
+  const antes=e.nome,antigoMax=stats(c).hp;c.speciesId=e.evoluiPara;
+  for(const k of["hp","atk","def","spd"])c.stars[k]=Math.min(5,c.stars[k]+(chance(.5)?1:0));
+  c.hp=Math.min(stats(c).hp,c.hp+Math.max(0,stats(c).hp-antigoMax));
+  registrarDex(c);S.dexCapturadas[c.speciesId]=true;S.evolucoes++;
+  som([523,659,784,1046,784,1046],"triangle",.16);
+  mostrarModal(`<h2>O quê? ${antes} está evoluindo!</h2>
+   <div class="evoluindo">${arte(c)}</div>
+   <p><b>${antes}</b> evoluiu para <b>${esp(c.speciesId).nome}</b>! Atributos aumentaram.</p>
+   <button onclick="fecharModal()">Incrível!</button>`);
+  log(antes+" evoluiu para "+esp(c.speciesId).nome+"!");return true;}
+ return false;}
+function iniciarBatalhaTreinador(chave){const t=TREINADORES[chave];
+ const equipe=t.equipe.map(([id,nv])=>criarCriatura(id,nv,"Normal"));
+ equipe.forEach(registrarDex);somEncontro();
+ batalha={inimigo:equipe[0],fila:equipe.slice(1),tipo:"treinador",
+  nomeTreinador:t.nome,moedas:t.moedas,chaveTreinador:chave};
+ vista="batalha";log(t.nome+" quer batalhar!");renderTudo();}
+function iniciarGinasio(){const equipe=[[23,14],[21,14],[18,15]].map(([id,nv])=>criarCriatura(id,nv,"Normal"));
+ equipe.forEach(registrarDex);somEncontro();
+ batalha={inimigo:equipe[0],fila:equipe.slice(1),tipo:"ginasio",
+  nomeTreinador:"Líder Helena",moedas:800};
+ vista="batalha";log("Líder Helena: mostre o brilho da sua equipe!");renderTudo();}
+
+/* ===== Enciclopédia, conquistas, mochila e save ===== */
+let filtroTipo="",filtroVariante="";
+function renderEnciclopedia(){const vistas=Object.keys(S.dexVistas).length;
+ const capturadas=Object.keys(S.dexCapturadas).length;
+ const tipos=[...new Set(ESPECIES.flatMap(e=>e.tipos))].sort();
+ const lista=ESPECIES.filter(e=>(!filtroTipo||e.tipos.includes(filtroTipo))&&
+  (!filtroVariante||(filtroVariante==="Normal"||S.variantes[filtroVariante])));
+ return `<h2>📖 Enciclopédia</h2><p>Avistadas: ${vistas}/30 · Capturadas: ${capturadas}/30</p>
+ <label>Tipo <select onchange="filtroTipo=this.value;renderCentro()">
+ <option value="">Todos</option>${tipos.map(t=>`<option ${t===filtroTipo?"selected":""}>${t}</option>`).join("")}</select></label>
+ <label>Variante <select onchange="filtroVariante=this.value;renderCentro()">
+ ${["","Normal","Cromática","Sombria","Metálica"].map(v=>
+  `<option value="${v}" ${v===filtroVariante?"selected":""}>${v||"Todas"}</option>`).join("")}</select></label>
+ <div class="grid" style="margin-top:10px">${lista.map(e=>{
+  const vista=S.dexVistas[e.id],cap=S.dexCapturadas[e.id];
+  if(!vista)return `<div class="card">${arte({speciesId:e.id,variant:"Normal"},false,true)}
+   <h3>#${String(e.id).padStart(3,"0")} ???</h3><p class="mini">Ainda não avistada</p></div>`;
+  return `<div class="card">${arte({speciesId:e.id,variant:"Normal"})}
+   <h3>#${String(e.id).padStart(3,"0")} ${e.nome} ${cap?"🔮":""}</h3>
+   <p class="mini">${e.tipos.join("/")}</p>
+   ${cap?`<p class="mini">HP ${e.base.hp} ATK ${e.base.atk} DEF ${e.base.def} VEL ${e.base.spd}<br>
+   ${e.evoluiPara?"Evolui no Nv."+e.evoluiNivel+" para "+esp(e.evoluiPara).nome:"Sem evolução"}<br>
+   Local: ${e.local}<br>${e.desc}</p>`:"<p class='mini'>Avistada — capture para ver detalhes.</p>"}
+  </div>`;}).join("")}</div>`;}
+function progressoConquista(id){switch(id){
+ case"primeiro":return S.capturas>=1;
+ case"colecionador":return Object.keys(S.dexVistas).length>=10;
+ case"raridade":return !!(S.variantes["Cromática"]||S.variantes["Sombria"])||
+   [...S.equipe,...S.bau].some(c=>["Cromática","Sombria"].includes(c.variant));
+ case"evolucao":return S.evolucoes>=1;
+ case"campeao":return S.ginasioVencido;
+ case"fortuna":return S.moedas>=2000;
+ case"veterano":return S.vitorias>=25;
+ case"enciclopedia":return Object.keys(S.dexCapturadas).length>=20;
+ default:return false;}}
+function verificarConquistas(){for(const[id,nome]of CONQUISTAS){
+ if(!S.conquistas[id]&&progressoConquista(id)){S.conquistas[id]="desbloqueada";
+  som([784,988,1175],"triangle",.12);log("🏆 Conquista desbloqueada: "+nome+"! Resgate na aba Conquistas.");}}}
+function renderConquistas(){verificarConquistas();
+ return `<h2>🏆 Conquistas</h2><div class="grid">${CONQUISTAS.map(([id,nome,desc,recompensa])=>{
+ const estado=S.conquistas[id];
+ return `<div class="card"><h3>${estado?"🏆":"🔒"} ${nome}</h3><p class="mini">${desc}</p>
+ <p>Recompensa: ${recompensa} moedas</p>
+ ${estado==="desbloqueada"?`<button onclick="resgatarConquista('${id}',${recompensa})">Resgatar</button>`:
+ estado==="resgatada"?"<b>Resgatada ✅</b>":"<span class='mini'>Em andamento</span>"}</div>`;}).join("")}</div>`;}
+function resgatarConquista(id,recompensa){if(S.conquistas[id]!=="desbloqueada")return;
+ S.conquistas[id]="resgatada";S.moedas+=recompensa;somMoeda();
+ log("Conquista resgatada: +"+recompensa+" moedas.");salvar();renderTudo();}
+function opcoesCriaturas(){return S.equipe.map((c,i)=>
+ `<option value="${i}">${esp(c.speciesId).nome} Nv.${c.level}</option>`).join("");}
+function renderMochila(){return `<h2>🎒 Mochila</h2>
+ <div class="grid">${Object.keys(ITENS).map(k=>`<div class="card"><h3>${ITENS[k].nome}</h3>
+ <p>Quantidade: <b>${S.mochila[k]||0}</b></p></div>`).join("")}</div>
+ <h3>Usar item especial</h3>
+ <p><label>Criatura <select id="item-criatura">${opcoesCriaturas()}</select></label>
+ <label>Atributo <select id="item-atributo">
+ <option value="hp">HP</option><option value="atk">Ataque</option>
+ <option value="def">Defesa</option><option value="spd">Velocidade</option></select></label></p>
+ <div class="acoes">
+ <button onclick="usarEspecial('pocao')">Poção (+30 HP)</button>
+ <button onclick="usarEspecial('superPocao')">Super Poção (+80 HP)</button>
+ <button onclick="usarEspecial('antidoto')">Antídoto</button>
+ <button onclick="usarEspecial('pedra')">Pedra Evolutiva</button>
+ <button onclick="usarEspecial('cristal')">Cristal de Potencial (+1 estrela)</button>
+ <button onclick="usarEspecial('resetPT')">Reset de PT</button></div>`;}
+function usarEspecial(k){if((S.mochila[k]||0)<=0){log("Você não tem esse item.");return;}
+ const c=S.equipe[Number($("item-criatura").value)];if(!c)return;
+ if(k==="pedra"&&!esp(c.speciesId).evoluiPara){log(esp(c.speciesId).nome+" não evolui mais.");return;}
+ if(k==="cristal"){const attr=$("item-atributo").value;
+  if(c.stars[attr]>=5){log("Esse atributo já tem 5 estrelas.");return;}
+  c.stars[attr]++;log(esp(c.speciesId).nome+" ganhou +1 estrela de "+attr.toUpperCase()+"!");}
+ if(k==="pocao")c.hp=Math.min(stats(c).hp,c.hp+30);
+ if(k==="superPocao")c.hp=Math.min(stats(c).hp,c.hp+80);
+ if(k==="antidoto"){c.status=null;c.statusTurnos=0;}
+ if(k==="resetPT")c.pt={hp:0,atk:0,def:0,spd:0};
+ S.mochila[k]--;somCura();
+ if(k==="pedra")talvezEvoluir(c,true);
+ verificarConquistas();salvar();renderTudo();}
+function renderSave(){return `<h2>💾 Save</h2>
+ <p>O progresso salva automaticamente neste navegador (localStorage).</p>
+ <button onclick="exportarSave()">Copiar Código do Save</button>
+ <textarea id="codigo-save" placeholder="Cole aqui o código do save para carregar"></textarea>
+ <div class="acoes"><button onclick="importarSave()">Colar Código para Carregar</button>
+ <button onclick="resetarSave()">Resetar Save</button></div>`;}
+function exportarSave(){const codigo=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+ $("codigo-save").value=codigo;$("codigo-save").select();
+ if(navigator.clipboard)navigator.clipboard.writeText(codigo).catch(()=>{});
+ log("Código do save gerado e copiado.");}
+function importarSave(){try{const texto=$("codigo-save").value.trim();
+ const dados=JSON.parse(decodeURIComponent(escape(atob(texto))));
+ if(!dados||!Array.isArray(dados.equipe))throw new Error("inválido");
+ S=Object.assign(novoEstado(),dados);
+ S.mochila=Object.assign(novoEstado().mochila,S.mochila||{});
+ for(const c of[...S.equipe,...S.bau])normalizarCriatura(c);
+ batalha=null;vista="explorar";salvar();renderTudo();log("Save carregado com sucesso!");
+ }catch(e){log("Código de save inválido. Confira e tente de novo.");}}
+function resetarSave(){mostrarModal(`<h2>Resetar o save?</h2>
+ <p>Todo o progresso será apagado.</p>
+ <button onclick="confirmarReset()">Sim, resetar</button>
+ <button onclick="fecharModal()">Cancelar</button>`);}
+function confirmarReset(){localStorage.removeItem(CHAVE_SAVE);S=novoEstado();
+ batalha=null;vista="explorar";fecharModal();salvar();renderTudo();log("Save resetado. Nova aventura!");}
+function mostrarModal(html){$("modal").innerHTML=
+ `<div class="modal-fundo"><div class="modal">${html}</div></div>`;}
+function fecharModal(){$("modal").innerHTML="";renderTudo();}
+
+/* ===== Início ===== */
+carregar();
+$("volume").addEventListener("input",e=>{S.volume=Number(e.target.value);salvar();});
+renderTudo();
+log(S.iniciado?"Bem-vindo de volta, treinador!":"Escolha sua criatura inicial para começar a aventura!");
+</script>
+</body>
+</html>
